@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" role="img" aria-label="Reasoning slider">
+  <rect x="6" y="16" width="24" height="4" rx="2" fill="#5B7DB1"/>
+  <rect x="6" y="16" width="15" height="4" rx="2" fill="#E9A06B"/>
+  <circle cx="21" cy="18" r="5" fill="#F4F1EC" stroke="#26314F" stroke-width="1.5"/>
+</svg>

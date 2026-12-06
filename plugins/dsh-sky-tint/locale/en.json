@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Sky tint",
+    "description": "Recolors the workspace, sidebar and cards to follow the time of day — peach at dawn, sky blue at noon, amber at dusk, indigo at night — and the live weather once a city is picked (clear, overcast, rain, snow, storm). The small dropdown under the composer shows the current sky beside a tiny skyline of that city, both tinted by the same hue; use it to pick one of 14 cities, follow the time of day only, or restore the theme colors. Surface colors (canvas, cards, sidebar, hairlines) are taken over by the tint while text, brand and state colors keep following the active theme. Weather comes from Open-Meteo: no API key, no location permission; it refreshes every 20 minutes and is marked out of date after 30. Turning the plugin off restores the theme completely.",
+    "detail": "docs/DETAIL.md"
+  }
+}

@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="300" viewBox="0 0 640 300" role="img" aria-label="The workspace tinted by the sky, with the sky chip under the composer">
+  <defs>
+    <linearGradient id="canvas" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FDF2E4"/>
+      <stop offset="0.55" stop-color="#FBE8D6"/>
+      <stop offset="1" stop-color="#EAE0F3"/>
+    </linearGradient>
+    <linearGradient id="chipDot" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F2A66B"/>
+      <stop offset="1" stop-color="#7A6FA8"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="36" y="26" width="568" height="248" rx="20" fill="url(#canvas)" stroke="#E6D8C8" stroke-width="1"/>
+  <rect x="36" y="26" width="152" height="248" rx="20" fill="#F6E8D8" opacity="0.8"/>
+  <rect x="36" y="26" width="152" height="248" rx="20" fill="none" stroke="#E6D8C8" stroke-width="1"/>
+
+  <circle cx="70" cy="62" r="10" fill="#E7B27E"/>
+  <rect x="88" y="56" width="66" height="8" rx="4" fill="#D9C4AE"/>
+  <rect x="88" y="70" width="42" height="6" rx="3" fill="#E4D3C0"/>
+
+  <rect x="64" y="104" width="96" height="8" rx="4" fill="#E0CBB4"/>
+  <rect x="64" y="124" width="88" height="8" rx="4" fill="#E7D6C4"/>
+  <rect x="64" y="144" width="104" height="8" rx="4" fill="#E0CBB4"/>
+  <rect x="64" y="164" width="72" height="8" rx="4" fill="#E7D6C4"/>
+
+  <rect x="216" y="54" width="352" height="58" rx="14" fill="#FFFFFF" opacity="0.72"/>
+  <rect x="234" y="72" width="228" height="8" rx="4" fill="#D9C4AE"/>
+  <rect x="234" y="88" width="164" height="8" rx="4" fill="#E7D6C4"/>
+
+  <rect x="216" y="126" width="252" height="44" rx="14" fill="#FFFFFF" opacity="0.6"/>
+  <rect x="234" y="144" width="180" height="8" rx="4" fill="#E0CBB4"/>
+
+  <rect x="216" y="196" width="352" height="44" rx="16" fill="#FFFFFF" opacity="0.9" stroke="#EBDCC9" stroke-width="1"/>
+  <rect x="234" y="212" width="150" height="7" rx="3.5" fill="#E4D3C0"/>
+  <rect x="512" y="210" width="34" height="16" rx="8" fill="#D89A5B" opacity="0.85"/>
+
+  <rect x="300" y="250" width="184" height="18" rx="9" fill="#FFFFFF" stroke="#EADBC8" stroke-width="1"/>
+  <g fill="url(#chipDot)">
+    <rect x="308" y="257" width="3" height="5" rx="1"/>
+    <rect x="312" y="254" width="3" height="8" rx="1"/>
+    <rect x="316" y="256" width="3" height="6" rx="1"/>
+    <rect x="320" y="252" width="3" height="10" rx="1"/>
+    <rect x="321.5" y="248.5" width="1" height="3.5" rx="0.5"/>
+  </g>
+  <rect x="330" y="256" width="118" height="6" rx="3" fill="#E3D2BE"/>
+</svg>

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Reasoning slider",
+    "description": "Puts a reasoning-effort slider in the composer tool row beside the model selector. It is painted with a blue → violet → pink gradient: a blurred aurora inside the pill and small light motes drifting upward, getting brighter and more numerous as the level rises. The levels come from the selected model's own reasoning.efforts (for example low / medium / high / max); a change is written to the current Session through the Host session.selectModel API. The control follows the pointer immediately and commits about 0.26 s after the last move; it stays hidden for a model with fewer than two levels. Turning the plugin off removes the slider and leaves the chosen level on the Session."
+  }
+}
