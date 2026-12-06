@@ -81,9 +81,9 @@ window.__ModuleLoader__.load({
 
     /** Cities the chip can follow. Coordinates feed the Open-Meteo query. */
     var CITIES = [
-      { id: 'kunming', lat: 25.04, lon: 102.72 },
-      { id: 'chuxiong', lat: 25.03, lon: 101.55 },
-      { id: 'dali', lat: 25.61, lon: 100.27 },
+      { id: 'shenzhen', lat: 22.54, lon: 114.06 },
+      { id: 'qingdao', lat: 36.07, lon: 120.38 },
+      { id: 'changsha', lat: 28.23, lon: 112.94 },
       { id: 'chengdu', lat: 30.57, lon: 104.07 },
       { id: 'chongqing', lat: 29.56, lon: 106.55 },
       { id: 'xian', lat: 34.34, lon: 108.94 },
@@ -103,9 +103,9 @@ window.__ModuleLoader__.load({
      * hue, so the chip reads as "this city, under this sky".
      */
     var CITY_SKYLINE = {
-      kunming: { bars: [4, 6, 3.5, 7.5, 5, 3.5], mark: 'spire', at: 3 },
-      chuxiong: { bars: [3, 4, 5, 4.5, 5.5, 3], mark: 'roof', at: 4 },
-      dali: { bars: [2.5, 3.5, 4, 7, 4, 2.5], mark: 'roof', at: 3 },
+      shenzhen: { bars: [3, 5, 4, 8, 5, 4], mark: 'spire', at: 3 },
+      qingdao: { bars: [2.5, 3.5, 4.5, 6, 4, 2.5], mark: 'roof', at: 3 },
+      changsha: { bars: [3, 4.5, 5.5, 4, 5, 3], mark: 'roof', at: 2 },
       chengdu: { bars: [4, 5, 3.5, 8, 5.5, 4], mark: 'spire', at: 3 },
       chongqing: { bars: [2.5, 5, 4, 6.5, 7.5, 4], mark: 'spire', at: 4 },
       xian: { bars: [3, 4, 5, 7, 4, 3], mark: 'roof', at: 3 },
@@ -252,9 +252,9 @@ window.__ModuleLoader__.load({
       'wx.loading': '天气读取中',
       'wx.unknown': '天气未接入',
       'wx.stale': '天气待更新',
-      'city.kunming': '昆明',
-      'city.chuxiong': '楚雄',
-      'city.dali': '大理',
+      'city.shenzhen': '深圳',
+      'city.qingdao': '青岛',
+      'city.changsha': '长沙',
       'city.chengdu': '成都',
       'city.chongqing': '重庆',
       'city.xian': '西安',
@@ -290,9 +290,9 @@ window.__ModuleLoader__.load({
       'wx.loading': 'Reading weather',
       'wx.unknown': 'No weather yet',
       'wx.stale': 'Weather out of date',
-      'city.kunming': 'Kunming',
-      'city.chuxiong': 'Chuxiong',
-      'city.dali': 'Dali',
+      'city.shenzhen': 'Shenzhen',
+      'city.qingdao': 'Qingdao',
+      'city.changsha': 'Changsha',
       'city.chengdu': 'Chengdu',
       'city.chongqing': 'Chongqing',
       'city.xian': "Xi'an",
