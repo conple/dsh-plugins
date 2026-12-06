@@ -329,7 +329,7 @@ window.__ModuleLoader__.load({
     var painting = false;
     var listeners = [];
     var state = {
-      phase: 'noon', wx: '', temp: null, city: 'kunming', hue: 204, sat: 0.5,
+      phase: 'noon', wx: '', temp: null, city: 'shenzhen', hue: 204, sat: 0.5,
       weatherFailed: false, stale: false, dark: false
     };
 
@@ -357,7 +357,7 @@ window.__ModuleLoader__.load({
           if (CITIES[i].id === stored) return stored;
         }
       } catch (err) { /* private mode or storage disabled: fall through */ }
-      return 'kunming';
+      return 'shenzhen';
     }
 
     function writeCity(id) {
@@ -505,7 +505,7 @@ window.__ModuleLoader__.load({
         status = parts.join(' \u00b7 ');
       }
 
-      var spec = CITY_SKYLINE[st.city] || CITY_SKYLINE.kunming;
+      var spec = CITY_SKYLINE[st.city] || CITY_SKYLINE.shenzhen;
       var fill = st.city === 'plain'
         ? 'var(--dsw-alias-label-tertiary)'
         : 'hsl(' + num(st.hue) + ' 42% ' + (st.dark ? 66 : 43) + '%)';
