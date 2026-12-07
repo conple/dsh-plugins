@@ -309,6 +309,8 @@ window.__ModuleLoader__.load({
       'chip.title': 'Pick a weather city, or turn the tint off'
     };
 
+        var ALL_CITIES = CITIES.concat(typeof PERSONAL_CITIES === 'undefined' ? [] : PERSONAL_CITIES);
+
     // ------------------------------------------------------------- constants
     var NS = 'dsh-sky-tint';
     var SOURCE = 'dsh-sky-tint';
@@ -353,7 +355,7 @@ window.__ModuleLoader__.load({
         var stored = window.localStorage.getItem(STORAGE_KEY);
         if (stored === 'plain' || stored === 'off') return 'plain';
         if (stored === 'timeonly') return 'timeonly';
-        for (var i = 0; i < CITIES.length; i++) {
+        for (var i = 0; i < ALL_CITIES.length; i++) {
           if (CITIES[i].id === stored) return stored;
         }
       } catch (err) { /* private mode or storage disabled: fall through */ }
@@ -651,7 +653,7 @@ window.__ModuleLoader__.load({
       }
 
       var grid = [];
-      for (var gi = 0; gi < CITIES.length; gi++) grid.push(cityButton(CITIES[gi]));
+      for (var gi = 0; gi < ALL_CITIES.length; gi++) grid.push(cityButton(ALL_CITIES[gi]));
 
       var menu = h('div', {
         key: 'menu',
