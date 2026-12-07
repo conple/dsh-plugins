@@ -356,7 +356,7 @@ window.__ModuleLoader__.load({
         if (stored === 'plain' || stored === 'off') return 'plain';
         if (stored === 'timeonly') return 'timeonly';
         for (var i = 0; i < ALL_CITIES.length; i++) {
-          if (CITIES[i].id === stored) return stored;
+          if (ALL_CITIES[i].id === stored) return stored;
         }
       } catch (err) { /* private mode or storage disabled: fall through */ }
       return 'shenzhen';
@@ -368,9 +368,9 @@ window.__ModuleLoader__.load({
 
     function cityById(id) {
       for (var i = 0; i < CITIES.length; i++) {
-        if (CITIES[i].id === id) return CITIES[i];
+        if (ALL_CITIES[i].id === id) return ALL_CITIES[i];
       }
-      return CITIES[0];
+      return ALL_CITIES[0];
     }
 
     function currentScheme() {
