@@ -4,9 +4,9 @@
  * A compact, particle-lit reasoning-effort slider in the composer tool row,
  * next to the model selector. The data path mirrors the built-in model
  * selector exactly:
- *   inject `sessions`, `remote`, `remote.session`
+ *   inject `sessions`, `remote`, `remote.session`, `remote.models`
  *   selection  <- sessions.binding(id).session.projections.faceOf('modelSelection')
- *   catalog    <- ctx.remote.session.modelCatalog()  -> { ok, value }
+ *   catalog    <- ctx.remote.models.catalog()         -> { ok, value }   (DSH 0.3+)
  *   commit     <- ctx.remote.session.selectModel()    -> { ok, value }
  */
 window.__ModuleLoader__.load({
@@ -19,11 +19,15 @@ window.__ModuleLoader__.load({
 
     var DICT_ZH = {
       'effort.aria': '推理等级',
-      'effort.failed': '推理等级切换失败'
+      'effort.failed': '推理等级切换失败',
+      'effort.unavailable': '推理等级接口不可用（客户端需提供 remote.models）',
+      'effort.unavailableShort': '推理 ⚠'
     };
     var DICT_EN = {
       'effort.aria': 'Reasoning effort',
-      'effort.failed': 'Could not switch the reasoning effort'
+      'effort.failed': 'Could not switch the reasoning effort',
+      'effort.unavailable': 'Reasoning-effort API unavailable (the Client must provide remote.models)',
+      'effort.unavailableShort': 'Reasoning ⚠'
     };
 
     var KEYFRAMES =
@@ -102,6 +106,9 @@ window.__ModuleLoader__.load({
       var ripplePair = React.useState([]);
       var ripples = ripplePair[0];
       var setRipples = ripplePair[1];
+      var problemPair = React.useState(null);
+      var problem = problemPair[0];
+      var setProblem = problemPair[1];
 
       React.useEffect(function () {
         function readHue() {
@@ -134,6 +141,7 @@ window.__ModuleLoader__.load({
         var face = null;
         var unsubscribe = null;
         var cached = null;
+        setProblem(null);
 
         function currentSelection() {
           var snapshot = face.getSnapshot();
@@ -146,7 +154,10 @@ window.__ModuleLoader__.load({
           var model = findModel(cached, selection.provider, selection.model);
           var reasoning = model && model.reasoning;
           var efforts = (reasoning && reasoning.efforts) || [];
-          if (efforts.length < 2) return;
+          if (efforts.length < 2) {
+            setProblem(null);
+            return;
+          }
           var currentId = selection.reasoningEffort || reasoning.defaultEffort || efforts[0].id;
           var index = 0;
           for (var i = 0; i < efforts.length; i++) {
@@ -163,10 +174,11 @@ window.__ModuleLoader__.load({
             index: index,
             error: null
           });
+          setProblem(null);
         }
 
         try {
-          if (!ctxRef || !ctxRef.sessions || !ctxRef.remote || !ctxRef.remote.session) return undefined;
+          if (!ctxRef || !ctxRef.sessions || !ctxRef.remote || !ctxRef.remote.session || !ctxRef.remote.models) return undefined;
           var binding = ctxRef.sessions.binding(sessionId);
           if (!binding) return undefined;
           face = binding.session.projections.faceOf('modelSelection');
@@ -174,7 +186,7 @@ window.__ModuleLoader__.load({
             if (cached) renderFrom(currentSelection());
           });
           Promise.resolve()
-            .then(function () { return ctxRef.remote.session.modelCatalog(); })
+            .then(function () { return ctxRef.remote.models.catalog(); })
             .then(function (response) {
               if (!response || response.ok !== true) {
                 throw new Error(response && response.error ? response.error.code : 'catalog failed');
@@ -184,9 +196,11 @@ window.__ModuleLoader__.load({
             })
             .catch(function (err) {
               console.warn('[effort-slider] model catalog unavailable:', err && err.message ? err.message : err);
+              setProblem(translate('effort.unavailable'));
             });
         } catch (err) {
           console.warn('[effort-slider] setup failed:', err && err.message ? err.message : err);
+          setProblem(translate('effort.unavailable'));
           return undefined;
         }
 
@@ -205,7 +219,24 @@ window.__ModuleLoader__.load({
         };
       }, []);
 
-      if (!state) return null;
+      if (!state) {
+        if (!problem) return null;
+        return h('span', {
+          title: problem,
+          style: {
+            display: 'inline-flex',
+            alignItems: 'center',
+            height: 22,
+            padding: '0 8px',
+            border: '1px dashed var(--dsw-alias-state-warn-primary)',
+            borderRadius: 999,
+            color: 'var(--dsw-alias-state-warn-primary)',
+            font: 'inherit',
+            fontSize: 11,
+            whiteSpace: 'nowrap'
+          }
+        }, translate('effort.unavailableShort'));
+      }
 
       function send(nextIndex) {
         var info = latest;
@@ -446,7 +477,7 @@ window.__ModuleLoader__.load({
     }
 
     return {
-      inject: ['locale', 'slots', 'sessions', 'remote', 'remote.session', 'theme'],
+      inject: ['locale', 'slots', 'sessions', 'remote', 'remote.session', 'remote.models', 'theme'],
       apply: apply
     };
   }
