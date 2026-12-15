@@ -21,13 +21,15 @@ window.__ModuleLoader__.load({
       'effort.aria': '推理等级',
       'effort.failed': '推理等级切换失败',
       'effort.unavailable': '推理等级接口不可用（客户端需提供 remote.models）',
-      'effort.unavailableShort': '推理 ⚠'
+      'effort.unavailableShort': '推理 ⚠',
+      'effort.keys': 'Alt+Shift+↑/↓ 切档'
     };
     var DICT_EN = {
       'effort.aria': 'Reasoning effort',
       'effort.failed': 'Could not switch the reasoning effort',
       'effort.unavailable': 'Reasoning-effort API unavailable (the Client must provide remote.models)',
-      'effort.unavailableShort': 'Reasoning ⚠'
+      'effort.unavailableShort': 'Reasoning ⚠',
+      'effort.keys': 'Alt+Shift+↑/↓ to change'
     };
 
     var KEYFRAMES =
@@ -109,6 +111,9 @@ window.__ModuleLoader__.load({
       var problemPair = React.useState(null);
       var problem = problemPair[0];
       var setProblem = problemPair[1];
+      var stateRef = React.useRef(null);
+      stateRef.current = state;
+      var slideRef = React.useRef(null);
 
       React.useEffect(function () {
         function readHue() {
@@ -219,6 +224,26 @@ window.__ModuleLoader__.load({
         };
       }, []);
 
+      React.useEffect(function () {
+        function onKey(event) {
+          if (!event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey) return;
+          var dir = 0;
+          if (event.key === 'ArrowUp' || event.key === 'Up') dir = 1;
+          else if (event.key === 'ArrowDown' || event.key === 'Down') dir = -1;
+          if (!dir) return;
+          var st = stateRef.current;
+          if (!st || !st.efforts || st.efforts.length < 2) return;
+          var next = st.index + dir;
+          if (next < 0) next = 0;
+          if (next > st.efforts.length - 1) next = st.efforts.length - 1;
+          if (next === st.index) return;
+          if (event.preventDefault) event.preventDefault();
+          if (slideRef.current) slideRef.current(next);
+        }
+        document.addEventListener('keydown', onKey);
+        return function () { document.removeEventListener('keydown', onKey); };
+      }, []);
+
       if (!state) {
         if (!problem) return null;
         return h('span', {
@@ -284,6 +309,8 @@ window.__ModuleLoader__.load({
         }, 260);
       }
 
+      slideRef.current = slide;
+
       var efforts = state.efforts;
       var index = state.index;
       var current = efforts[index] || efforts[0];
@@ -337,7 +364,7 @@ window.__ModuleLoader__.load({
       }
 
       return h('label', {
-        title: (state.error ? translate('effort.failed') + ' · ' : '') + (current ? current.name : ''),
+        title: (state.error ? translate('effort.failed') + ' · ' : '') + (current ? current.name : '') + ' · ' + translate('effort.keys'),
         style: {
           position: 'relative',
           overflow: 'hidden',
