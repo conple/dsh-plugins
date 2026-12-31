@@ -2503,7 +2503,7 @@ window.__ModuleLoader__.load({
     }
 
     return {
-      inject: ['theme', 'locale', 'slots', 'timer'],
+      inject: ['theme', 'locale', 'slots', 'std:timer'],
       apply: apply
     };
   }
