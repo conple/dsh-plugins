@@ -540,6 +540,7 @@ window.__ModuleLoader__.load({
       'city.mars': '火星',
       'city.timeOnly': '只看时辰',
       'city.plain': '恢复主题原色',
+      'city.newyear': '🎆 跨年场景',
       'city.add': '＋ 添加城市',
       'city.customHint': '填城市名和经纬度（小数），只存本机浏览器',
       'city.namePh': '城市名（最多 10 字）',
@@ -551,7 +552,9 @@ window.__ModuleLoader__.load({
       'city.errName': '名称不能为空，最多 10 个字',
       'city.errCoords': '经纬度需为数字：纬度 -90~90，经度 -180~180',
       'chip.title': '选天气城市，或收起天色',
-      'chip.sun': '日出/日落'
+      'chip.sun': '日出/日落',
+      'snow.hint': '按住左右滑动，搓个雪球',
+      'snow.throwTip': '点一下丢出去'
     };
 
     var DICT_EN = {
@@ -590,6 +593,7 @@ window.__ModuleLoader__.load({
       'city.mars': 'Mars',
       'city.timeOnly': 'Time of day only',
       'city.plain': 'Restore theme colors',
+      'city.newyear': 'New Year scene',
       'city.add': '+ Add city',
       'city.customHint': 'Name and decimal lat/lon; stored in this browser only',
       'city.namePh': 'City name (max 10 chars)',
@@ -601,7 +605,9 @@ window.__ModuleLoader__.load({
       'city.errName': 'Name is required (max 10 characters)',
       'city.errCoords': 'Latitude must be -90..90 and longitude -180..180',
       'chip.title': 'Pick a weather city, or turn the tint off',
-      'chip.sun': 'Sunrise/sunset'
+      'chip.sun': 'Sunrise/sunset',
+      'snow.hint': 'Hold and rub to make a snowball',
+      'snow.throwTip': 'Click to throw'
     };
 
         var ALL_CITIES = CITIES.concat(typeof PERSONAL_CITIES === 'undefined' ? [] : PERSONAL_CITIES);
@@ -667,7 +673,13 @@ window.__ModuleLoader__.load({
       '.dsh-sky-moon{animation:dsh-sky-moonbeat 6s ease-in-out infinite}' +
       '@keyframes dsh-sky-gullfly{0%{transform:translateX(0);opacity:0}10%{opacity:.9}80%{opacity:.9}100%{transform:translateX(-26px);opacity:0}}' +
       '.dsh-sky-gull{animation:dsh-sky-gullfly 9s linear infinite}' +
-      '@media (prefers-reduced-motion:reduce){.dsh-sky-phobos,.dsh-sky-deimos,.dsh-sky-landmark,.dsh-sky-rain,.dsh-sky-snow,.dsh-sky-star,.dsh-sky-moon,.dsh-sky-gull{animation:none!important}}';
+      '@keyframes dsh-sky-dustdrift{0%{transform:translateX(0)}100%{transform:translateX(58px)}}' +
+      '.dsh-sky-dust{animation:dsh-sky-dustdrift 11s linear infinite}' +
+      '@keyframes dsh-sky-motedrift{0%{transform:translateX(0);opacity:0}15%{opacity:.85}80%{opacity:.85}100%{transform:translateX(30px);opacity:0}}' +
+      '.dsh-sky-mote{animation:dsh-sky-motedrift 8s linear infinite}' +
+      '@keyframes dsh-sky-devilsway{0%,100%{transform:translateX(-1.2px) skewX(-6deg)}50%{transform:translateX(1.2px) skewX(6deg)}}' +
+      '.dsh-sky-devil{animation:dsh-sky-devilsway 4.6s ease-in-out infinite;transform-origin:50% 100%}' +
+      '@media (prefers-reduced-motion:reduce){.dsh-sky-phobos,.dsh-sky-deimos,.dsh-sky-landmark,.dsh-sky-rain,.dsh-sky-snow,.dsh-sky-star,.dsh-sky-moon,.dsh-sky-gull,.dsh-sky-dust,.dsh-sky-mote,.dsh-sky-devil{animation:none!important}}';
 
     // ------------------------------------------------------------- constants
     var NS = 'dsh-sky-tint';
@@ -713,6 +725,7 @@ window.__ModuleLoader__.load({
         var stored = window.localStorage.getItem(STORAGE_KEY);
         if (stored === 'plain' || stored === 'off') return 'plain';
         if (stored === 'timeonly') return 'timeonly';
+        if (stored === 'newyear') return 'newyear';
         for (var i = 0; i < ALL_CITIES.length; i++) {
           if (ALL_CITIES[i].id === stored) return stored;
         }
@@ -744,6 +757,916 @@ window.__ModuleLoader__.load({
       try { dispose(); } catch (err) { /* already replaced */ } finally { painting = false; }
     }
 
+    // ------------------------------------------------------ full-screen dust
+    // Only alive while the Mars scene is selected. It is a fixed overlay that
+    // never takes pointer events, so the whole UI stays usable underneath.
+    var DUST_ROOT_ID = 'dsh-sky-tint-dust';
+    var DUST_STYLE_ID = 'dsh-sky-tint-dust-style';
+    var dustRoot = null;
+    var DUST_CSS =
+      '.dsh-dust-root{position:fixed;inset:0;z-index:2147483000;pointer-events:none;overflow:hidden;contain:strict}' +
+      '.dsh-dust-root *{pointer-events:none}' +
+      '@keyframes dsh-dust-hazepulse{0%,100%{opacity:.55}50%{opacity:1}}' +
+      '.dsh-dust-haze{position:absolute;inset:0;animation:dsh-dust-hazepulse 11s ease-in-out infinite;' +
+      'background:radial-gradient(120% 85% at 50% 105%, hsla(var(--dsh-dust-h),72%,58%,.20), transparent 70%),' +
+      'linear-gradient(180deg, hsla(var(--dsh-dust-h),50%,40%,.10), transparent 45%)}' +
+      '@keyframes dsh-dust-band-a{0%{transform:translateX(-100vw)}100%{transform:translateX(200vw)}}' +
+      '@keyframes dsh-dust-band-b{0%{transform:translateX(200vw)}100%{transform:translateX(-100vw)}}' +
+      '.dsh-dust-band{position:absolute;border-radius:50%;filter:blur(50px);will-change:transform;' +
+      'background:radial-gradient(closest-side, hsla(var(--dsh-dust-h),75%,60%,var(--dsh-dust-a,.2)), transparent)}' +
+      '@keyframes dsh-dust-mote{0%{transform:translate(0,0);opacity:0}12%{opacity:var(--dsh-dust-o,.5)}78%{opacity:var(--dsh-dust-o,.5)}100%{transform:translate(var(--dsh-dust-dx,25vw),var(--dsh-dust-dy,0vh));opacity:0}}' +
+      '.dsh-dust-mote{position:absolute;border-radius:50%;background:hsl(var(--dsh-dust-h) 80% 72%);animation:dsh-dust-mote 14s linear infinite;will-change:transform}' +
+      '@media (prefers-reduced-motion:reduce){.dsh-dust-root{display:none!important}}';
+
+    function removeDust() {
+      if (dustRoot && dustRoot.parentNode) dustRoot.parentNode.removeChild(dustRoot);
+      dustRoot = null;
+      if (typeof document === 'undefined') return;
+      var styleEl = document.getElementById(DUST_STYLE_ID);
+      if (styleEl && styleEl.parentNode) styleEl.parentNode.removeChild(styleEl);
+    }
+
+    function buildDust() {
+      if (typeof document === 'undefined' || !document.head || !document.body) return;
+      var doc = document;
+      var styleEl = doc.getElementById(DUST_STYLE_ID);
+      if (!styleEl) {
+        styleEl = doc.createElement('style');
+        styleEl.id = DUST_STYLE_ID;
+        styleEl.textContent = DUST_CSS;
+        doc.head.appendChild(styleEl);
+      }
+      dustRoot = doc.createElement('div');
+      dustRoot.id = DUST_ROOT_ID;
+      dustRoot.className = 'dsh-dust-root';
+      dustRoot.setAttribute('aria-hidden', 'true');
+      var haze = doc.createElement('div');
+      haze.className = 'dsh-dust-haze';
+      dustRoot.appendChild(haze);
+      var bands = [
+        { top: '-14vh', left: '-40vw', w: '80vw', h: '60vh', a: 0.30, dur: '42s', delay: '-8s', dir: 'a' },
+        { top: '25vh', left: '-45vw', w: '90vw', h: '55vh', a: 0.20, dur: '60s', delay: '-24s', dir: 'b' },
+        { top: '58vh', left: '-35vw', w: '75vw', h: '50vh', a: 0.26, dur: '48s', delay: '-36s', dir: 'a' }
+      ];
+      for (var bi = 0; bi < bands.length; bi++) {
+        var b = bands[bi];
+        var band = doc.createElement('div');
+        band.className = 'dsh-dust-band';
+        band.style.top = b.top; band.style.left = b.left;
+        band.style.width = b.w; band.style.height = b.h;
+        band.style.setProperty('--dsh-dust-a', String(b.a));
+        band.style.animation = 'dsh-dust-band-' + b.dir + ' ' + b.dur + ' linear infinite';
+        band.style.animationDelay = b.delay;
+        dustRoot.appendChild(band);
+      }
+      for (var mi = 0; mi < 24; mi++) {
+        var mote = doc.createElement('span');
+        mote.className = 'dsh-dust-mote';
+        var size = (1 + Math.random() * 2.4).toFixed(1);
+        mote.style.left = ((Math.random() * 100) - 4).toFixed(1) + 'vw';
+        mote.style.top = (Math.random() * 100).toFixed(1) + 'vh';
+        mote.style.width = size + 'px';
+        mote.style.height = size + 'px';
+        mote.style.setProperty('--dsh-dust-dx', (14 + Math.random() * 36).toFixed(0) + 'vw');
+        mote.style.setProperty('--dsh-dust-dy', ((Math.random() * 14) - 7).toFixed(0) + 'vh');
+        mote.style.setProperty('--dsh-dust-o', (0.25 + Math.random() * 0.4).toFixed(2));
+        mote.style.animationDuration = (10 + Math.random() * 22).toFixed(1) + 's';
+        mote.style.animationDelay = (-Math.random() * 24).toFixed(1) + 's';
+        dustRoot.appendChild(mote);
+      }
+      doc.body.appendChild(dustRoot);
+    }
+
+    /** Show the full-screen dust only while the Mars scene is selected. */
+    function syncDust() {
+      var want = !disposed && state.offworld;
+      if (!want) { removeDust(); return; }
+      if (typeof document === 'undefined') return;
+      try {
+        if (!dustRoot || !dustRoot.parentNode) buildDust();
+        if (!dustRoot) return;
+        dustRoot.style.setProperty('--dsh-dust-h', String(Math.round(state.hue)));
+      } catch (err) {
+        console.warn('[sky-tint] dust layer unavailable:', err && err.message ? err.message : err);
+      }
+    }
+
+    // ------------------------------------------------------ full-screen snow
+    // Earth side: falling snow across the viewport, plus a little snow cap on
+    // the composer card ([data-composer-card]). Both live only while a
+    // non-Mars tint is active, and nothing here takes pointer events.
+    var SNOW_ROOT_ID = 'dsh-sky-tint-snow';
+    var SNOW_STYLE_ID = 'dsh-sky-tint-snow-style';
+    var snowRoot = null;
+    var snowObserver = null;
+    var snowTidyTimer = null;
+    var SNOW_CSS =
+      '.dsh-snow-root{position:fixed;inset:0;z-index:2147483000;pointer-events:none;overflow:hidden;contain:strict}' +
+      '.dsh-snow-root *{pointer-events:none}' +
+      '.dsh-snow-haze{position:absolute;inset:0;background:linear-gradient(180deg, rgba(235,244,255,.06), transparent 35%, rgba(235,244,255,.05))}' +
+      '@keyframes dsh-snow-fall{0%{transform:translate(0,-6vh);opacity:0}7%{opacity:var(--dsh-snow-o,.85)}88%{opacity:var(--dsh-snow-o,.85)}100%{transform:translate(var(--dsh-snow-drift,3vw),106vh);opacity:0}}' +
+      '.dsh-snow-flake{position:absolute;top:0;border-radius:50%;background:#fff;box-shadow:0 0 4px rgba(255,255,255,.55);animation:dsh-snow-fall 14s linear infinite;will-change:transform}' +
+      '.dsh-snowcap{position:absolute;left:0;right:0;top:0;height:22px;pointer-events:auto;cursor:grab;z-index:20;overflow:hidden;border-top-left-radius:var(--dsw-radius-panel,28px);border-top-right-radius:var(--dsw-radius-panel,28px)}' +
+      '.dsh-snowcap *{pointer-events:none}' +
+      '.dsh-snowcap-band{position:absolute;left:0;right:0;top:0;height:5px;background:linear-gradient(180deg,#fff 0%,rgba(240,247,255,.95) 60%,rgba(226,238,252,.9) 100%);box-shadow:0 1px 2px rgba(60,90,130,.22)}' +
+      '.dsh-snowcap-blob{position:absolute;border-radius:50% 50% 42% 42% / 68% 68% 32% 32%;background:linear-gradient(180deg, rgba(255,255,255,.99) 0%, rgba(241,248,255,.96) 55%, rgba(226,238,252,.92) 100%);box-shadow:0 1px 2px rgba(60,90,130,.2), inset 0 1px 0 rgba(255,255,255,.9);transition:opacity .22s linear}' +
+      '.dsh-snowcap-drip{position:absolute;border-radius:0 0 50% 50% / 0 0 85% 85%;background:linear-gradient(180deg, rgba(255,255,255,.97), rgba(232,243,255,.72));box-shadow:0 1px 2px rgba(60,90,130,.16)}' +
+      '.dsh-snowcap-band,.dsh-snowcap-blob,.dsh-snowcap-drip{transform-origin:top center;transform:scaleY(var(--dsh-snow-scale,1))}' +
+      '.dsh-snowball{position:fixed;border-radius:50%;pointer-events:none;background:radial-gradient(circle at 34% 30%, #fff 0%, #f3f9ff 46%, #cfe2f5 100%);box-shadow:0 2px 6px rgba(40,70,110,.35), inset -2px -3px 5px rgba(160,190,220,.5);transform:translate(-50%,-50%);transition:width .06s linear,height .06s linear;display:none;will-change:left,top,width,height}' +
+      '.dsh-snowtip{position:fixed;pointer-events:none;white-space:nowrap;font:12px/16px system-ui,sans-serif;color:#fff;background:rgba(25,36,50,.82);padding:2px 7px;border-radius:6px;box-shadow:0 2px 6px rgba(0,0,0,.25);display:none}' +
+      '@keyframes dsh-snow-crumb{0%{transform:translate(-50%,-50%) scale(1);opacity:.95}100%{transform:translate(calc(-50% + var(--dx,0px)), calc(-50% + var(--dy,0px))) scale(.3);opacity:0}}' +
+      '.dsh-snow-crumb{position:fixed;border-radius:50%;background:#fff;box-shadow:0 0 3px rgba(255,255,255,.7);animation:dsh-snow-crumb .5s ease-out forwards;pointer-events:none}' +
+      '.dsh-snowtop{position:absolute;left:0;right:0;top:0;height:0;pointer-events:none;z-index:21}' +
+      '.dsh-snowtop-blob{position:absolute;bottom:0;border-radius:50% 50% 24% 24% / 72% 72% 28% 28%;background:linear-gradient(180deg, rgba(255,255,255,.99) 0%, rgba(242,249,255,.97) 55%, rgba(224,238,252,.96) 100%);box-shadow:0 -1px 2px rgba(60,90,130,.18), inset 0 1px 0 rgba(255,255,255,.9);pointer-events:auto;cursor:grab;transition:opacity .2s linear}' +
+      '@media (prefers-reduced-motion:reduce){.dsh-snow-flake,.dsh-snow-crumb{animation:none!important;display:none}}';
+
+    function snowCapPresent(card) {
+      for (var i = 0; i < card.children.length; i++) {
+        if (card.children[i].className === 'dsh-snowcap') return true;
+      }
+      return false;
+    }
+
+    function snowTopPresent(card) {
+      for (var i = 0; i < card.children.length; i++) {
+        if (card.children[i].className === 'dsh-snowtop') return true;
+      }
+      return false;
+    }
+
+    function ensureSnowCaps() {
+      if (typeof document === 'undefined') return;
+      var cards = document.querySelectorAll('[data-composer-card]');
+      for (var i = 0; i < cards.length; i++) {
+        var card = cards[i];
+        if (!snowCapPresent(card)) {
+          var cap = document.createElement('div');
+          cap.className = 'dsh-snowcap';
+          cap.setAttribute('aria-hidden', 'true');
+          var band = document.createElement('span');
+          band.className = 'dsh-snowcap-band';
+          cap.appendChild(band);
+          var blobs = SNOW_BLOBS;
+          for (var bi = 0; bi < blobs.length; bi++) {
+            var b = blobs[bi];
+            var el = document.createElement('span');
+            el.className = 'dsh-snowcap-blob';
+            el.setAttribute('data-bi', String(bi));
+            el.style.left = b[0] + '%';
+            el.style.width = b[1] + '%';
+            el.style.height = b[2] + 'px';
+            el.style.top = '0px';
+            cap.appendChild(el);
+          }
+          var drips = [[11.5,4,8],[30.2,3.5,10],[58.5,4,7],[80.4,3.5,9]];
+          for (var di = 0; di < drips.length; di++) {
+            var dr = drips[di];
+            var dp = document.createElement('span');
+            dp.className = 'dsh-snowcap-drip';
+            dp.style.left = dr[0] + '%';
+            dp.style.width = dr[1] + 'px';
+            dp.style.height = dr[2] + 'px';
+            dp.style.top = '5px';
+            cap.appendChild(dp);
+          }
+          card.appendChild(cap);
+          cap.title = translate('snow.hint');
+        cap.addEventListener('pointerdown', onSnowCapDown);
+        cap.addEventListener('pointermove', onSnowCapHover);
+        cap.addEventListener('pointerleave', onSnowCapLeave);
+        }
+        // A second layer that sits ABOVE the card's top edge: only the extra
+        // snow (density > 1, idle piling) grows here as little domes.
+        if (!snowTopPresent(card)) {
+          var top = document.createElement('div');
+          top.className = 'dsh-snowtop';
+          top.setAttribute('aria-hidden', 'true');
+          for (var ti = 1; ti < SNOW_BLOBS.length - 2; ti++) {
+            var tb = document.createElement('span');
+            tb.className = 'dsh-snowtop-blob';
+            tb.setAttribute('data-tbi', String(ti));
+            tb.style.left = SNOW_BLOBS[ti][0] + '%';
+            tb.style.width = SNOW_BLOBS[ti][1] + '%';
+            tb.style.height = '0px';
+            top.appendChild(tb);
+          }
+          card.appendChild(top);
+          top.addEventListener('pointerdown', onSnowCapDown);
+          top.addEventListener('pointermove', onSnowCapHover);
+          top.addEventListener('pointerleave', onSnowCapLeave);
+        }
+      }
+      applySnowDensity();
+    }
+
+    function scheduleSnowCaps() {
+      if (snowTidyTimer !== null) return;
+      snowTidyTimer = setTimeout(function () { snowTidyTimer = null; ensureSnowCaps(); }, 250);
+    }
+
+    function buildSnow() {
+      if (typeof document === 'undefined' || !document.head || !document.body) return;
+      var doc = document;
+      var styleEl = doc.getElementById(SNOW_STYLE_ID);
+      if (!styleEl) {
+        styleEl = doc.createElement('style');
+        styleEl.id = SNOW_STYLE_ID;
+        styleEl.textContent = SNOW_CSS;
+        doc.head.appendChild(styleEl);
+      }
+      snowRoot = doc.createElement('div');
+      snowRoot.id = SNOW_ROOT_ID;
+      snowRoot.className = 'dsh-snow-root';
+      snowRoot.setAttribute('aria-hidden', 'true');
+      var haze = doc.createElement('div');
+      haze.className = 'dsh-snow-haze';
+      snowRoot.appendChild(haze);
+      for (var i = 0; i < 64; i++) {
+        var flake = doc.createElement('span');
+        flake.className = 'dsh-snow-flake';
+        var big = i >= 42;
+        var size = big ? (3 + Math.random() * 3.2) : (1.4 + Math.random() * 1.8);
+        flake.style.left = ((Math.random() * 104) - 2).toFixed(1) + 'vw';
+        flake.style.width = size.toFixed(1) + 'px';
+        flake.style.height = size.toFixed(1) + 'px';
+        flake.style.setProperty('--dsh-snow-o', (big ? (0.55 + Math.random() * 0.35) : (0.4 + Math.random() * 0.4)).toFixed(2));
+        flake.style.setProperty('--dsh-snow-drift', ((Math.random() * 9) - 3).toFixed(1) + 'vw');
+        flake.style.animationDuration = (big ? (7 + Math.random() * 8) : (11 + Math.random() * 14)).toFixed(1) + 's';
+        flake.style.animationDelay = (-Math.random() * 25).toFixed(1) + 's';
+        snowRoot.appendChild(flake);
+      }
+      doc.body.appendChild(snowRoot);
+    }
+
+    function removeSnow() {
+      stopSnowRefill();
+      for (var sdi2 = 0; sdi2 < snowDensity.length; sdi2++) {
+        snowDensity[sdi2] = 1;
+        snowVisible[sdi2] = true;
+        snowTopShown[sdi2] = false;
+      }
+      clearSnowPlay();
+      if (snowObserver) { try { snowObserver.disconnect(); } catch (err) { /* ignore */ } snowObserver = null; }
+      if (snowTidyTimer !== null) { clearTimeout(snowTidyTimer); snowTidyTimer = null; }
+      if (snowRoot && snowRoot.parentNode) snowRoot.parentNode.removeChild(snowRoot);
+      snowRoot = null;
+      if (typeof document === 'undefined') return;
+      var styleEl = document.getElementById(SNOW_STYLE_ID);
+      if (styleEl && styleEl.parentNode) styleEl.parentNode.removeChild(styleEl);
+      var caps = document.querySelectorAll('.dsh-snowcap,.dsh-snowtop');
+      for (var i = 0; i < caps.length; i++) {
+        if (caps[i].parentNode) caps[i].parentNode.removeChild(caps[i]);
+      }
+    }
+
+    /** Snow is active for every tinted scene except Mars. */
+    function syncSnow() {
+      var want = !disposed && !state.offworld && state.city !== 'plain';
+      if (!want) { removeSnow(); return; }
+      if (typeof document === 'undefined' || !document.body) return;
+      try {
+        if (!snowRoot || !snowRoot.parentNode) buildSnow();
+        ensureSnowCaps();
+        startSnowRefill();
+        if (typeof MutationObserver !== 'undefined' && !snowObserver) {
+          snowObserver = new MutationObserver(scheduleSnowCaps);
+          snowObserver.observe(document.body, { childList: true, subtree: true });
+        }
+      } catch (err) {
+        console.warn('[sky-tint] snow layer unavailable:', err && err.message ? err.message : err);
+      }
+    }
+
+    // Snow amount per lump: a snowball takes snow from the lumps where it was
+    // rubbed (not the whole cap) and those lumps slowly grow back on their own.
+    var SNOW_BLOBS = [[0,8,8],[6,11,11],[14,7,7],[18,10,10],[27,8,8],[33,12,12],[42,7,7],[47,11,10],[56,8,8],[62,12,12],[72,7,7],[77,10,10],[85,9,8],[91,8,8],[94,5,6]];
+    var snowDensity = [];
+    for (var sdi = 0; sdi < SNOW_BLOBS.length; sdi++) snowDensity.push(1);
+    var snowVisible = [];
+    var snowTopShown = [];
+    for (var svi = 0; svi < SNOW_BLOBS.length; svi++) { snowVisible.push(true); snowTopShown.push(false); }
+    var SNOW_REFILL_MS = 16000;
+    var SNOW_BALL_COST = 0.4;
+    var SNOW_MIN_DENSITY = 0.05;
+
+    function snowBlobScale(level) {
+      return 0.1 + 0.9 * level;
+    }
+
+    function applySnowDensity() {
+      if (typeof document === 'undefined') return;
+      var blobs = document.querySelectorAll('.dsh-snowcap-blob');
+      for (var i = 0; i < blobs.length; i++) {
+        var bi = Number(blobs[i].getAttribute('data-bi'));
+        if (!(bi >= 0 && bi < snowDensity.length)) continue;
+        var lvl = snowDensity[bi];
+        var sc = snowBlobScale(lvl).toFixed(5);
+        if (blobs[i].getAttribute('data-sc') !== sc) {
+          blobs[i].setAttribute('data-sc', sc);
+          blobs[i].style.transform = 'scaleY(' + sc + ')';
+        }
+        // Below the melt level a lump would only be a ~1px sub-pixel sliver,
+        // which shimmers while scaling. Treat it as melted instead. Hide at
+        // <0.24 but only show again at >=0.3 (hysteresis), so a value hovering
+        // at the boundary cannot toggle the lump every tick.
+        var vis = snowVisible[bi] !== false;
+        if (vis) { if (lvl < SNOW_MELT_LEVEL - 0.06) vis = false; }
+        else if (lvl >= SNOW_MELT_LEVEL) vis = true;
+        snowVisible[bi] = vis;
+        var hid = vis ? '0' : '1';
+        if (blobs[i].getAttribute('data-hid') !== hid) {
+          blobs[i].setAttribute('data-hid', hid);
+          blobs[i].style.opacity = hid === '1' ? '0' : '1';
+        }
+      }
+      var tops = document.querySelectorAll('.dsh-snowtop-blob');
+      for (var t = 0; t < tops.length; t++) {
+        var ti = Number(tops[t].getAttribute('data-tbi'));
+        if (!(ti >= 0 && ti < snowDensity.length)) continue;
+        var extra = Math.max(0, snowDensity[ti] - 1) / (SNOW_MAX_DENSITY - 1);
+        var e10 = extra * 10;
+        var showTop = snowTopShown[ti] === true;
+        if (showTop) { if (e10 < 0.45) showTop = false; }
+        else if (e10 >= 0.8) showTop = true;
+        snowTopShown[ti] = showTop;
+        var hv = showTop ? e10.toFixed(3) + 'px' : '0px';
+        var ov = showTop ? '1' : '0';
+        if (tops[t].getAttribute('data-h') !== hv) {
+          tops[t].setAttribute('data-h', hv);
+          tops[t].style.height = hv;
+        }
+        if (tops[t].getAttribute('data-o') !== ov) {
+          tops[t].setAttribute('data-o', ov);
+          tops[t].style.opacity = ov;
+        }
+      }
+    }
+
+    var snowRaf = 0;
+    var snowLastTick = 0;
+
+    function stopSnowRefill() {
+      if (snowRaf && typeof cancelAnimationFrame === 'function') {
+        try { cancelAnimationFrame(snowRaf); } catch (err) { /* ignore */ }
+      }
+      snowRaf = 0;
+      snowLastTick = 0;
+    }
+
+    var SNOW_IDLE_GROW_MS = 60000; // idle time to add one full unit of extra snow
+    var SNOW_MAX_DENSITY = 1.7;
+    var SNOW_MELT_LEVEL = 0.3;
+
+    function snowTick(now) {
+      snowRaf = 0;
+      if (!snowLastTick) snowLastTick = now;
+      var dt = Math.min(500, now - snowLastTick);
+      snowLastTick = now;
+      var allBaseline = true;
+      for (var i = 0; i < snowDensity.length; i++) {
+        if (snowDensity[i] < 1) {
+          snowDensity[i] = Math.min(1, snowDensity[i] + dt / SNOW_REFILL_MS);
+        }
+        if (snowDensity[i] < 1) allBaseline = false;
+      }
+      var allMax = allBaseline;
+      if (allBaseline) {
+        // Left alone long enough, the snow starts to pile up past normal.
+        for (var k = 0; k < snowDensity.length; k++) {
+          if (snowDensity[k] < SNOW_MAX_DENSITY) {
+            snowDensity[k] = Math.min(SNOW_MAX_DENSITY, snowDensity[k] + dt / SNOW_IDLE_GROW_MS);
+          }
+          if (snowDensity[k] < SNOW_MAX_DENSITY) allMax = false;
+        }
+      }
+      applySnowDensity();
+      if (allMax) { stopSnowRefill(); return; }
+      snowRaf = window.requestAnimationFrame(snowTick);
+    }
+
+    function startSnowRefill() {
+      if (snowRaf) return;
+      if (typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function') return;
+      snowLastTick = 0;
+      snowRaf = window.requestAnimationFrame(snowTick);
+    }
+
+    /**
+     * Take snow from the lumps under `ratio` (0..1 across the cap). Lumps
+     * whose span overlaps the pointer are hit; in a gap the nearest lump is.
+     */
+    function snowConsumeAt(ratio, amount) {
+      var hitAny = false;
+      for (var i = 0; i < SNOW_BLOBS.length; i++) {
+        var b = SNOW_BLOBS[i];
+        var l = b[0] / 100;
+        var r = (b[0] + b[1]) / 100;
+        if (ratio >= l - 0.035 && ratio <= r + 0.035) {
+          snowDensity[i] = Math.max(SNOW_MIN_DENSITY, snowDensity[i] - amount);
+          hitAny = true;
+        }
+      }
+      if (!hitAny) {
+        var best = 0;
+        var bestD = 1e9;
+        for (var k = 0; k < SNOW_BLOBS.length; k++) {
+          var c = (SNOW_BLOBS[k][0] + SNOW_BLOBS[k][1] / 2) / 100;
+          var dd = Math.abs(c - ratio);
+          if (dd < bestD) { bestD = dd; best = k; }
+        }
+        snowDensity[best] = Math.max(SNOW_MIN_DENSITY, snowDensity[best] - amount);
+      }
+      applySnowDensity();
+      startSnowRefill();
+    }
+
+    // ------------------------------------------------------- snowball play
+    // Hold the left button on the snow cap and rub: a snowball grows under
+    // the pointer. Once full it stays in hand and follows the pointer; the
+    // next click throws it there, where it bursts into crumbs.
+    var SNOW_RUB_DISTANCE = 170;
+    var snowPlay = null;
+    var snowBallEl = null;
+    var snowTipEl = null;
+
+    function snowPlayBall() {
+      if (!snowRoot) return null;
+      if (!snowBallEl) {
+        snowBallEl = document.createElement('div');
+        snowBallEl.className = 'dsh-snowball';
+        snowBallEl.setAttribute('aria-hidden', 'true');
+        snowRoot.appendChild(snowBallEl);
+        snowTipEl = document.createElement('div');
+        snowTipEl.className = 'dsh-snowtip';
+        snowTipEl.setAttribute('aria-hidden', 'true');
+        snowRoot.appendChild(snowTipEl);
+      }
+      return snowBallEl;
+    }
+
+    function snowSetBall(x, y, size) {
+      if (!snowBallEl) return;
+      snowBallEl.style.display = 'block';
+      snowBallEl.style.left = x + 'px';
+      snowBallEl.style.top = y + 'px';
+      snowBallEl.style.width = size + 'px';
+      snowBallEl.style.height = size + 'px';
+    }
+
+    function snowTipShow(text, x, y) {
+      if (!snowTipEl) return;
+      snowTipEl.textContent = text;
+      snowTipEl.style.display = 'block';
+      snowTipEl.style.left = (x + 14) + 'px';
+      snowTipEl.style.top = (y + 14) + 'px';
+    }
+
+    function snowSplash(x, y) {
+      if (!snowRoot || typeof document === 'undefined') return;
+      for (var i = 0; i < 9; i++) {
+        var c = document.createElement('span');
+        c.className = 'dsh-snow-crumb';
+        var ang = (Math.PI * 2 * i) / 9 + Math.random() * 0.8;
+        var far = 14 + Math.random() * 26;
+        var sz = (3 + Math.random() * 4).toFixed(1);
+        c.style.left = x + 'px';
+        c.style.top = y + 'px';
+        c.style.width = sz + 'px';
+        c.style.height = sz + 'px';
+        c.style.setProperty('--dx', (Math.cos(ang) * far).toFixed(1) + 'px');
+        c.style.setProperty('--dy', (Math.sin(ang) * far).toFixed(1) + 'px');
+        snowRoot.appendChild(c);
+        (function (node) {
+          setTimeout(function () { if (node.parentNode) node.parentNode.removeChild(node); }, 520);
+        })(c);
+      }
+    }
+
+    // Brushing: moving the pointer over the snow cap (no button needed)
+    // pushes away any snow piled above the normal amount.
+    var lastSnowBrush = 0;
+    var lastSnowCrumb = 0;
+    var lastSnowBrushX = -1e9;
+    var lastSnowBrushY = -1e9;
+
+    function onSnowCapLeave() {
+      lastSnowBrushX = -1e9;
+      lastSnowBrushY = -1e9;
+    }
+
+    function snowBrushCrumbs(x, y) {
+      if (!snowRoot || typeof document === 'undefined') return;
+      for (var i = 0; i < 1; i++) {
+        var c = document.createElement('span');
+        c.className = 'dsh-snow-crumb';
+        var sz = (2.5 + Math.random() * 2.5).toFixed(1);
+        c.style.left = (x + (Math.random() * 18 - 9)) + 'px';
+        c.style.top = (y + 3) + 'px';
+        c.style.width = sz + 'px';
+        c.style.height = sz + 'px';
+        c.style.setProperty('--dx', (Math.random() * 26 - 13).toFixed(1) + 'px');
+        c.style.setProperty('--dy', (22 + Math.random() * 26).toFixed(1) + 'px');
+        snowRoot.appendChild(c);
+        (function (node) {
+          setTimeout(function () { if (node.parentNode) node.parentNode.removeChild(node); }, 520);
+        })(c);
+      }
+    }
+
+    function snowBrushAt(ratio, x, y, amount) {
+      var removedAny = false;
+      for (var i = 0; i < SNOW_BLOBS.length; i++) {
+        var b = SNOW_BLOBS[i];
+        var l = b[0] / 100;
+        var r = (b[0] + b[1]) / 100;
+        if (ratio >= l - 0.03 && ratio <= r + 0.03 && snowDensity[i] > 1) {
+          snowDensity[i] = Math.max(1, snowDensity[i] - amount);
+          removedAny = true;
+        }
+      }
+      if (removedAny) {
+        applySnowDensity();
+        startSnowRefill();
+        var cnow = Date.now();
+        if (cnow - lastSnowCrumb >= 100) {
+          lastSnowCrumb = cnow;
+          snowBrushCrumbs(x, y);
+        }
+      }
+      return removedAny;
+    }
+
+    function onSnowCapHover(evt) {
+      if (snowPlay) return;
+      // Only real pointer motion melts snow. Chrome may dispatch pointermove
+      // when content under a still cursor changes (our domes growing), and
+      // that fed back into brushing -> shrink -> regrow -> flicker.
+      var mdx = evt.clientX - lastSnowBrushX;
+      var mdy = evt.clientY - lastSnowBrushY;
+      if (mdx * mdx + mdy * mdy < 0.36) return;
+      lastSnowBrushX = evt.clientX;
+      lastSnowBrushY = evt.clientY;
+      var now = Date.now();
+      var dt = now - lastSnowBrush;
+      lastSnowBrush = now;
+      if (dt <= 0) dt = 1;
+      if (dt > 90) dt = 90;
+      // Each pointer event melts only its own slice of time (~0.07 per 45ms),
+      // so the snow erodes smoothly instead of in 45ms stair steps.
+      var amount = Math.min(0.035, 0.07 * dt / 45);
+      var cap = evt.currentTarget;
+      var rect = cap && cap.getBoundingClientRect ? cap.getBoundingClientRect() : null;
+      if (!rect || !rect.width) return;
+      snowBrushAt((evt.clientX - rect.left) / rect.width, evt.clientX, evt.clientY, amount);
+    }
+
+    function clearSnowPlay() {
+      if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+        window.removeEventListener('pointermove', snowPlayMove);
+        window.removeEventListener('pointerup', snowPlayUp);
+        window.removeEventListener('pointerdown', snowPlayThrow, true);
+        window.removeEventListener('pointercancel', snowPlayCancel);
+        window.removeEventListener('keydown', snowPlayKey);
+      }
+      if (snowPlay && snowPlay.raf && typeof cancelAnimationFrame === 'function') {
+        try { cancelAnimationFrame(snowPlay.raf); } catch (err) { /* ignore */ }
+      }
+      if (snowBallEl && snowBallEl.parentNode) snowBallEl.parentNode.removeChild(snowBallEl);
+      if (snowTipEl && snowTipEl.parentNode) snowTipEl.parentNode.removeChild(snowTipEl);
+      snowBallEl = null;
+      snowTipEl = null;
+      snowPlay = null;
+    }
+
+    function onSnowCapDown(evt) {
+      if (evt.button !== undefined && evt.button !== 0) return;
+      if (!snowRoot || snowPlay) return;
+      if (!snowPlayBall()) return;
+      evt.preventDefault();
+      snowPlay = { phase: 'rub', x: evt.clientX, y: evt.clientY, moved: 0, cap: evt.currentTarget };
+      snowSetBall(evt.clientX, evt.clientY, 12);
+      window.addEventListener('pointermove', snowPlayMove);
+      window.addEventListener('pointerup', snowPlayUp);
+      window.addEventListener('pointercancel', snowPlayCancel);
+      window.addEventListener('keydown', snowPlayKey);
+    }
+
+    function snowPlayMove(evt) {
+      if (!snowPlay || !snowBallEl) return;
+      var dx = evt.clientX - snowPlay.x;
+      var dy = evt.clientY - snowPlay.y;
+      snowPlay.x = evt.clientX;
+      snowPlay.y = evt.clientY;
+      if (snowPlay.phase === 'rub') {
+        snowPlay.moved += Math.sqrt(dx * dx + dy * dy);
+        var p = Math.min(1, snowPlay.moved / SNOW_RUB_DISTANCE);
+        snowSetBall(evt.clientX, evt.clientY, Math.round(12 + 22 * p));
+        if (p >= 1) {
+          snowPlay.phase = 'held';
+          var spot = 0.5;
+          try {
+            var capRect = snowPlay.cap && snowPlay.cap.getBoundingClientRect ? snowPlay.cap.getBoundingClientRect() : null;
+            if (capRect && capRect.width) spot = (evt.clientX - capRect.left) / capRect.width;
+          } catch (err) { spot = 0.5; }
+          snowConsumeAt(spot, SNOW_BALL_COST);
+          snowTipShow(translate('snow.throwTip'), evt.clientX, evt.clientY);
+        }
+      } else if (snowPlay.phase === 'held') {
+        snowBallEl.style.left = evt.clientX + 'px';
+        snowBallEl.style.top = evt.clientY + 'px';
+        if (snowTipEl && snowTipEl.style.display === 'block') {
+          snowTipEl.style.left = (evt.clientX + 14) + 'px';
+          snowTipEl.style.top = (evt.clientY + 14) + 'px';
+        }
+      }
+    }
+
+    function snowPlayUp() {
+      if (!snowPlay) return;
+      if (snowPlay.phase === 'held') {
+        // Ball stays in hand: wait for the next click to throw it.
+        window.addEventListener('pointerdown', snowPlayThrow, true);
+        return;
+      }
+      clearSnowPlay();
+    }
+
+    function snowPlayCancel() { clearSnowPlay(); }
+
+    function snowPlayKey(evt) {
+      if (evt.key === 'Escape') clearSnowPlay();
+    }
+
+    function snowPlayThrow(evt) {
+      if (!snowPlay || snowPlay.phase !== 'held' || !snowBallEl) return;
+      evt.preventDefault();
+      evt.stopPropagation();
+      var sx = parseFloat(snowBallEl.style.left) || snowPlay.x;
+      var sy = parseFloat(snowBallEl.style.top) || snowPlay.y;
+      var tx = evt.clientX;
+      var ty = evt.clientY;
+      var dx = tx - sx;
+      var dy = ty - sy;
+      var dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist < 24) { tx = sx; ty = sy - 140; dx = 0; dy = -140; dist = 140; }
+      window.removeEventListener('pointermove', snowPlayMove);
+      window.removeEventListener('pointerup', snowPlayUp);
+      window.removeEventListener('pointerdown', snowPlayThrow, true);
+      window.removeEventListener('pointercancel', snowPlayCancel);
+      window.removeEventListener('keydown', snowPlayKey);
+      if (snowTipEl) snowTipEl.style.display = 'none';
+      snowPlay.phase = 'flying';
+      snowPlay.x = tx;
+      snowPlay.y = ty;
+      var dur = Math.max(220, Math.min(620, dist * 0.9 + 90));
+      var lift = Math.min(140, 30 + dist * 0.22);
+      var t0 = null;
+      var raf = window.requestAnimationFrame || function (fn) { return setTimeout(function () { fn(Date.now()); }, 16); };
+      var step = function (now) {
+        if (!snowPlay || snowPlay.phase !== 'flying') return;
+        if (t0 === null) t0 = now;
+        var t = Math.min(1, (now - t0) / dur);
+        snowBallEl.style.left = (sx + dx * t) + 'px';
+        snowBallEl.style.top = (sy + dy * t - lift * 4 * t * (1 - t)) + 'px';
+        var size = 34 - 12 * t;
+        snowBallEl.style.width = size + 'px';
+        snowBallEl.style.height = size + 'px';
+        if (t >= 1) {
+          snowSplash(tx, ty);
+          clearSnowPlay();
+          return;
+        }
+        snowPlay.raf = raf(step);
+      };
+      snowPlay.raf = raf(step);
+    }
+
+    // ---------------------------------------------------------- new year scene
+    // A festive night for Dec 31: full-screen canvas fireworks, a countdown
+    // badge at the top, and a celebration when the clock crosses into Jan 1.
+    var NY_ROOT_ID = 'dsh-sky-tint-newyear';
+    var NY_STYLE_ID = 'dsh-sky-tint-newyear-style';
+    var NY_HUES = [0, 14, 42, 52, 320, 290, 195, 160, 46, 28];
+    var NY_CSS =
+      '.dsh-ny-root{position:fixed;inset:0;z-index:2147483001;pointer-events:none;overflow:hidden}' +
+      '.dsh-ny-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}' +
+      '.dsh-ny-badge{position:fixed;top:9px;left:50%;transform:translateX(-50%);padding:4px 14px;border-radius:999px;background:rgba(22,16,46,.6);border:1px solid rgba(255,255,255,.18);color:#fff;font:600 13px/1.5 system-ui,"Segoe UI",sans-serif;letter-spacing:.06em;box-shadow:0 4px 18px rgba(0,0,0,.25);white-space:nowrap}' +
+      '.dsh-ny-badge.is-ny{background:rgba(120,32,24,.72);border-color:rgba(255,214,120,.6);color:#ffe9a8;font-size:15px}';
+    var nyRoot = null;
+    var nyCanvas = null;
+    var nyCtx = null;
+    var nyBadge = null;
+    var nyW = 0;
+    var nyH = 0;
+    var nyRaf = 0;
+    var nyTimer = null;
+    var nyParticles = [];
+    var nyRockets = [];
+    var nyLast = 0;
+    var nyNext = 0;
+    var nyCelebrated = false;
+
+    function nyResize() {
+      if (!nyCanvas) return;
+      var w = (typeof window !== 'undefined' && window.innerWidth) || 1024;
+      var h = (typeof window !== 'undefined' && window.innerHeight) || 768;
+      // Keep the fireworks canvas at CSS-pixel resolution: it is soft glow, so
+      // 1x looks the same and is much cheaper to clear/composite every frame.
+      var dpr = 1;
+      nyW = w;
+      nyH = h;
+      nyCanvas.width = Math.round(w * dpr);
+      nyCanvas.height = Math.round(h * dpr);
+      if (nyCtx && nyCtx.setTransform) nyCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function nyOnResize() { nyResize(); }
+
+    function nyBurst(x, y, count, power) {
+      var hue = NY_HUES[Math.floor(Math.random() * NY_HUES.length)];
+      for (var i = 0; i < count; i++) {
+        var ang = Math.random() * Math.PI * 2;
+        var sp = (0.04 + Math.random() * 0.1) * power;
+        nyParticles.push({
+          x: x, y: y, px: x, py: y,
+          vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp,
+          life: 0, ttl: 650 + Math.random() * 600,
+          hue: hue + (Math.random() * 36 - 18),
+          size: 0.7 + Math.random() * 1.5
+        });
+      }
+    }
+
+    function nyLaunch() {
+      var x = nyW * (0.12 + Math.random() * 0.76);
+      var targetY = nyH * (0.1 + Math.random() * 0.34);
+      nyRockets.push({
+        x: x, y: nyH + 12, targetY: targetY,
+        vx: (Math.random() - 0.5) * 0.03,
+        vy: -(0.24 + Math.random() * 0.18),
+        hue: NY_HUES[Math.floor(Math.random() * NY_HUES.length)]
+      });
+    }
+
+    function nyFrame(now) {
+      nyRaf = 0;
+      if (!nyCtx || !nyCanvas) return;
+      // ~30 fps is plenty for fireworks and leaves the compositor room for
+      // the CSS snow animations (60 fps full-canvas redraws made them stutter).
+      if (nyLast && now - nyLast < 30) {
+        nyRaf = window.requestAnimationFrame(nyFrame);
+        return;
+      }
+      if (!nyLast) nyLast = now;
+      var dt = Math.min(50, now - nyLast);
+      nyLast = now;
+      var ctx = nyCtx;
+      ctx.clearRect(0, 0, nyW, nyH);
+      if (now >= nyNext) {
+        nyNext = now + 700 + Math.random() * 900;
+        nyLaunch();
+      }
+      var i;
+      for (i = nyRockets.length - 1; i >= 0; i--) {
+        var r = nyRockets[i];
+        r.x += r.vx * dt;
+        r.y += r.vy * dt;
+        ctx.globalAlpha = 0.9;
+        ctx.fillStyle = 'hsl(' + r.hue + ', 100%, 74%)';
+        ctx.beginPath();
+        ctx.arc(r.x, r.y, 1.6, 0, Math.PI * 2);
+        ctx.fill();
+        if (r.y <= r.targetY) {
+          nyRockets.splice(i, 1);
+          nyBurst(r.x, r.y, 34 + Math.floor(Math.random() * 22), 1.8 + Math.random() * 0.9);
+        }
+      }
+      var alive = [];
+      for (i = 0; i < nyParticles.length; i++) {
+        var p = nyParticles[i];
+        p.life += dt;
+        if (p.life >= p.ttl) continue;
+        p.px = p.x;
+        p.py = p.y;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 0.00018 * dt;
+        p.vx *= 0.996;
+        p.vy *= 0.996;
+        var k = 1 - p.life / p.ttl;
+        ctx.globalAlpha = Math.max(0, k);
+        ctx.strokeStyle = 'hsl(' + p.hue + ', 100%, 68%)';
+        ctx.lineWidth = p.size;
+        ctx.beginPath();
+        ctx.moveTo(p.px, p.py);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+        alive.push(p);
+      }
+      nyParticles = alive;
+      ctx.globalAlpha = 1;
+      nyRaf = window.requestAnimationFrame(nyFrame);
+    }
+
+    function nyUpdateBadge() {
+      if (!nyBadge) return;
+      var now = new Date();
+      if (now.getMonth() === 0 && now.getDate() === 1) {
+        if (!nyCelebrated) {
+          nyCelebrated = true;
+          nyBurst(nyW * 0.28, nyH * 0.3, 42, 2.2);
+          nyBurst(nyW * 0.72, nyH * 0.26, 42, 2.3);
+          nyBurst(nyW * 0.5, nyH * 0.4, 50, 2.5);
+        }
+        nyBadge.className = 'dsh-ny-badge is-ny';
+        nyBadge.textContent = '\u2726 ' + now.getFullYear() + ' \u65b0\u5e74\u5feb\u4e50 \u2726';
+        return;
+      }
+      nyCelebrated = false;
+      nyBadge.className = 'dsh-ny-badge';
+      var target = new Date(now.getFullYear() + 1, 0, 1, 0, 0, 0);
+      var left = Math.max(0, Math.floor((target.getTime() - now.getTime()) / 1000));
+      var hh = Math.floor(left / 3600);
+      var mm = Math.floor((left % 3600) / 60);
+      var ss = left % 60;
+      var pad = function (n) { return n < 10 ? '0' + n : '' + n; };
+      nyBadge.textContent = '\u8ddd ' + target.getFullYear() + ' \u5e74\u8fd8\u6709 ' + pad(hh) + ':' + pad(mm) + ':' + pad(ss);
+    }
+
+    function buildNewyear() {
+      if (typeof document === 'undefined' || !document.head || !document.body) return;
+      var doc = document;
+      var styleEl = doc.getElementById(NY_STYLE_ID);
+      if (!styleEl) {
+        styleEl = doc.createElement('style');
+        styleEl.id = NY_STYLE_ID;
+        styleEl.textContent = NY_CSS;
+        doc.head.appendChild(styleEl);
+      }
+      nyRoot = doc.createElement('div');
+      nyRoot.id = NY_ROOT_ID;
+      nyRoot.className = 'dsh-ny-root';
+      nyRoot.setAttribute('aria-hidden', 'true');
+      nyCanvas = doc.createElement('canvas');
+      nyCanvas.className = 'dsh-ny-canvas';
+      nyRoot.appendChild(nyCanvas);
+      nyBadge = doc.createElement('div');
+      nyBadge.className = 'dsh-ny-badge';
+      nyRoot.appendChild(nyBadge);
+      doc.body.appendChild(nyRoot);
+      nyCtx = nyCanvas.getContext ? nyCanvas.getContext('2d') : null;
+      nyResize();
+      window.addEventListener('resize', nyOnResize);
+      nyUpdateBadge();
+      nyTimer = setInterval(nyUpdateBadge, 500);
+      var reduce = false;
+      try { reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (err) { reduce = false; }
+      if (!reduce && nyCtx && window.requestAnimationFrame) {
+        nyLast = 0;
+        nyNext = 0;
+        nyRaf = window.requestAnimationFrame(nyFrame);
+      }
+    }
+
+    function removeNewyear() {
+      if (nyTimer !== null) { clearInterval(nyTimer); nyTimer = null; }
+      if (nyRaf && typeof cancelAnimationFrame === 'function') {
+        try { cancelAnimationFrame(nyRaf); } catch (err) { /* ignore */ }
+      }
+      nyRaf = 0;
+      if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+        window.removeEventListener('resize', nyOnResize);
+      }
+      if (nyRoot && nyRoot.parentNode) nyRoot.parentNode.removeChild(nyRoot);
+      nyRoot = null;
+      nyCanvas = null;
+      nyCtx = null;
+      nyBadge = null;
+      nyParticles = [];
+      nyRockets = [];
+      nyLast = 0;
+      nyNext = 0;
+      nyCelebrated = false;
+      if (typeof document === 'undefined') return;
+      var styleEl = document.getElementById(NY_STYLE_ID);
+      if (styleEl && styleEl.parentNode) styleEl.parentNode.removeChild(styleEl);
+    }
+
+    function syncNewyear() {
+      var want = !disposed && state.city === 'newyear';
+      if (!want) {
+        if (nyRoot || nyTimer !== null) removeNewyear();
+        return;
+      }
+      if (typeof document === 'undefined' || !document.body) return;
+      if (nyRoot && nyRoot.parentNode) return;
+      try {
+        buildNewyear();
+      } catch (err) {
+        console.warn('[sky-tint] newyear layer unavailable:', err && err.message ? err.message : err);
+      }
+    }
+
     /**
      * Recompute and stack the color layer. Re-calling `overrideTokens` with the
      * same source replaces that source's layer, so no manual teardown is due.
@@ -755,11 +1678,11 @@ window.__ModuleLoader__.load({
       var place = null;
       state.offworld = false;
       if (id !== 'plain') {
-        var placeCity = id === 'timeonly' ? CITIES[0] : cityById(id);
+        var placeCity = (id === 'timeonly' || id === 'newyear') ? CITIES[0] : cityById(id);
         place = { lat: placeCity.lat, lon: placeCity.lon, kind: placeCity.kind };
         state.offworld = placeCity.kind === 'mars';
       }
-      var built = buildTokens(new Date(), weather, place);
+      var built = buildTokens(id === 'newyear' ? new Date(2027, 0, 1, 0, 5, 0) : new Date(), weather, place);
       var stale = !!(weather && weather.at && Date.now() - weather.at > STALE_AFTER);
       state.phase = built.phase;
       state.hue = built.hue;
@@ -783,6 +1706,9 @@ window.__ModuleLoader__.load({
           painting = false;
         }
       }
+      syncDust();
+      syncSnow();
+      syncNewyear();
       notify();
     }
 
@@ -792,7 +1718,7 @@ window.__ModuleLoader__.load({
       var id = readCity();
       state.city = id;
       var city = cityById(id);
-      if (id === 'plain' || id === 'timeonly' || city.kind === 'mars') {
+      if (id === 'plain' || id === 'timeonly' || id === 'newyear' || city.kind === 'mars') {
         weather = null;
         weatherState = 'idle';
         paint();
@@ -857,6 +1783,8 @@ window.__ModuleLoader__.load({
       var status;
       if (st.city === 'plain') {
         status = translate('city.plain');
+      } else if (st.city === 'newyear') {
+        status = translate('city.newyear');
       } else {
         var parts = [translate('phase.' + st.phase)];
         if (st.city === 'timeonly') {
@@ -947,6 +1875,64 @@ window.__ModuleLoader__.load({
               borderRadius: '50%', background: fill, opacity: 0.8
             }
           }));
+          // Dust storm: two translucent veils sweep across the scene (one
+          // each way), a small dust devil sways on the left flank, and dust
+          // motes ride the wind.
+          children.push(h('span', {
+            key: 'dust-veil-1',
+            className: 'dsh-sky-dust',
+            style: {
+              position: 'absolute', left: -26, top: 3.0, width: 30, height: 4.2,
+              borderRadius: '50%',
+              background: 'linear-gradient(90deg, transparent 0%, ' + fill + ' 28%, ' + fill + ' 72%, transparent 100%)',
+              opacity: 0.3, filter: 'blur(0.6px)',
+              animationDuration: '11s', animationDelay: '-4s'
+            }
+          }));
+          children.push(h('span', {
+            key: 'dust-veil-2',
+            className: 'dsh-sky-dust',
+            style: {
+              position: 'absolute', left: -26, top: 5.4, width: 32, height: 3.2,
+              borderRadius: '50%',
+              background: 'linear-gradient(90deg, transparent 0%, ' + fill + ' 25%, ' + fill + ' 75%, transparent 100%)',
+              opacity: 0.22, filter: 'blur(0.7px)',
+              animationDuration: '17s', animationDirection: 'reverse', animationDelay: '-7s'
+            }
+          }));
+          children.push(h('span', {
+            key: 'dust-devil',
+            className: 'dsh-sky-devil',
+            style: {
+              position: 'absolute', left: 6.9, top: 4.6, width: 2.6, height: 4.8,
+              background: fill, opacity: 0.42,
+              clipPath: 'polygon(50% 0, 96% 100%, 4% 100%)'
+            }
+          }));
+          var moteSeeds = [[1.2, 1.6, 7.5, 0], [4.6, 2.2, 9.5, 1.8], [8.5, 1.4, 6.8, 3.1], [12.5, 2.6, 11, 0.9], [16.2, 1.2, 8.4, 4.4], [20.1, 2.0, 10.2, 2.6]];
+          for (var mi = 0; mi < moteSeeds.length; mi++) {
+            var ms = moteSeeds[mi];
+            children.push(h('span', {
+              key: 'dust-mote-' + mi,
+              className: 'dsh-sky-mote',
+              style: {
+                position: 'absolute', left: ms[0] - 2, top: ms[1], width: 1.1, height: 1.1,
+                borderRadius: '50%', background: fill, opacity: 0.7,
+                animationDuration: ms[2] + 's', animationDelay: '-' + ms[3] + 's'
+              }
+            }));
+          }
+          return children;
+        }
+        if (st.city === 'newyear') {
+          // A tiny red lantern hanging in the chip for the new year scene.
+          children.push(h('span', { key: 'ny-string', style: { position: 'absolute', left: 11.85, top: 0, width: 0.35, height: 2.4, background: 'rgba(245,196,81,.75)' } }));
+          children.push(h('span', { key: 'ny-cap-top', style: { position: 'absolute', left: 10.65, top: 2.2, width: 2.75, height: 0.6, borderRadius: 0.2, background: '#f5c451' } }));
+          children.push(h('span', { key: 'ny-body', style: { position: 'absolute', left: 9.4, top: 2.8, width: 5.25, height: 4.2, borderRadius: '46% 46% 42% 42% / 50% 50% 46% 46%', background: 'linear-gradient(180deg, #ee4b3c 0%, #d22f27 55%, #a91f1c 100%)', boxShadow: 'inset 0 0 3px rgba(255,220,140,.45)' } }));
+          children.push(h('span', { key: 'ny-gold', style: { position: 'absolute', left: 11.55, top: 4.4, width: 0.95, height: 0.95, borderRadius: '50%', background: '#f6c85f' } }));
+          children.push(h('span', { key: 'ny-cap-mid', style: { position: 'absolute', left: 10.9, top: 6.35, width: 2.25, height: 0.55, borderRadius: 0.2, background: '#f5c451' } }));
+          children.push(h('span', { key: 'ny-cap-bot', style: { position: 'absolute', left: 10.65, top: 6.75, width: 2.75, height: 0.6, borderRadius: 0.2, background: '#f5c451' } }));
+          children.push(h('span', { key: 'ny-tassel', style: { position: 'absolute', left: 11.8, top: 7.35, width: 0.45, height: 2.3, borderRadius: '0 0 50% 50%', background: 'linear-gradient(180deg, #f5c451, #e2a63a)' } }));
           return children;
         }
         if (spec.mark === 'peak') {
@@ -1387,6 +2373,7 @@ window.__ModuleLoader__.load({
         }),
         actionButton('timeonly'),
         actionButton('plain'),
+        actionButton('newyear'),
         h('div', {
           key: 'sep2',
           style: { height: 1, background: 'var(--dsw-alias-border-l1)', margin: '2px 2px' }
@@ -1406,7 +2393,7 @@ window.__ModuleLoader__.load({
       ]);
 
       var sunText = '';
-      if (st.sunrise !== null && st.sunrise !== undefined && st.sunset !== null && st.sunset !== undefined) {
+      if (st.city !== 'newyear' && st.sunrise !== null && st.sunrise !== undefined && st.sunset !== null && st.sunset !== undefined) {
         sunText = ' \u00b7 ' + translate('chip.sun') + ' ' + fmtClock(st.sunrise) + '/' + fmtClock(st.sunset);
       }
 
@@ -1500,6 +2487,9 @@ window.__ModuleLoader__.load({
         return function () {
           disposed = true;
           removeLayer();
+          removeDust();
+          removeSnow();
+          removeNewyear();
         };
       });
 
